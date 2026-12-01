@@ -20,6 +20,7 @@ import pydeck as pdk
 import streamlit as st
 from pyproj import Transformer
 
+from csv_validation import load_and_validate_summary
 from mall_common import (
     DEFAULT_INCLUDE_BIKE_RACK,
     DEFAULT_INCLUDE_PLAYGROUND,
@@ -52,14 +53,21 @@ REQUIRED_COLUMNS = [
 ]
 
 
+# 0/1 columns (yes/no accepted on upload) and numeric columns that are used
+# if present but never required.
+FLAG_COLUMNS = ("HPM", "has_bike_rack", "has_playground")
+OPTIONAL_NUMERIC_COLUMNS = ("supermarket_outlet_count",)
+
+
 @st.cache_data
-def load_summary(path):
-    df = pd.read_csv(path)
-    # Strip whitespace from column headers to prevent KeyError
-    df.columns = df.columns.str.strip()
-    df = df.rename(columns={df.columns[0]: "mall_name"})
-    df["mall_name"] = df["mall_name"].astype(str).str.strip()
-    return df
+def load_summary(data: bytes):
+    """Parses + validates the CSV bytes (see csv_validation.py). Returns a
+    ValidationResult — never raises for a bad file; the page below shows its
+    errors/warnings instead."""
+    return load_and_validate_summary(
+        data, REQUIRED_COLUMNS, FLAG_COLUMNS, OPTIONAL_NUMERIC_COLUMNS
+    )
+
 
 # Resolve relative to this script (not a local machine path) so it works
 # the same way here and once deployed — _data/LTABicycleRackGEOJSON.geojson
@@ -161,17 +169,39 @@ if summary_file is None:
     st.info("Upload a CSV to get started.")
     st.stop()
 
-summary = load_summary(summary_file)
+summary_bytes = (
+    summary_file.read_bytes() if isinstance(summary_file, Path) else summary_file.getvalue()
+)
+validation = load_summary(summary_bytes)
 
-missing_columns = [c for c in REQUIRED_COLUMNS if c not in summary.columns]
-if missing_columns:
-    st.error(
-        "This CSV is missing required column(s): "
-        + ", ".join(f"`{c}`" for c in missing_columns)
-        + ". Use the output of mall_transformation_pipeline.py "
-        "(see mall_locations_summary.csv) as the template."
-    )
+if validation.errors:
+    for message in validation.errors:
+        st.error(message)
+    if validation.warnings:
+        with st.expander("What was changed before this failed"):
+            for message in validation.warnings:
+                st.markdown(f"- {message}")
+    with st.expander("Expected CSV format"):
+        st.markdown(
+            "One row per mall, with these columns (see `mall_locations_summary.csv` "
+            "for an example):\n\n"
+            + ", ".join(f"`{c}`" for c in REQUIRED_COLUMNS)
+            + "\n\nOptional: "
+            + ", ".join(f"`{c}`" for c in OPTIONAL_NUMERIC_COLUMNS)
+            + ". Any `satisfy` column is ignored and recomputed. "
+            "Save as CSV (UTF-8) if exporting from Excel."
+        )
     st.stop()
+
+summary = validation.df.copy()
+if validation.warnings:
+    st.warning(
+        f"Loaded {len(summary)} malls, but the file needed cleaning. "
+        "Check the details below to make sure nothing important changed."
+    )
+    with st.expander("Data cleaning details"):
+        for message in validation.warnings:
+            st.markdown(f"- {message}")
 
 # ---------------------------------------------------------------------------
 # Bike rack distance (dynamic) — recomputes has_bike_rack + satisfy live.
