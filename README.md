@@ -11,7 +11,9 @@ explores that summary.
 |---|---|
 | `mall_transformation_pipeline.py` | builds `mall_locations_summary.csv` from the raw files in `_data/` |
 | `mall_dashboard.py` | Streamlit dashboard over the summary (see [Dashboard](#dashboard)) |
-| `mall_common.py` | logic shared by both: the `satisfy` criteria and HDP outlet de-duplication |
+| `csv_validation.py` | checks and cleans uploaded CSVs for the dashboard (no Streamlit dependency) |
+| `mall_common.py` | logic shared by the pipeline and dashboard: the `satisfy` criteria and HDP outlet de-duplication |
+| `tests/` | pytest tests for `csv_validation.py` (`pip install pytest && pytest`) |
 | `requirements.txt` / `requirements-pipeline.txt` | dashboard dependencies / extra pipeline dependencies (includes the first) |
 | `_data/` | raw inputs (table below) |
 | `mall_locations_summary.csv` | pipeline output, also the dashboard's sample data |
@@ -99,7 +101,7 @@ file gets a plain-English message instead of a traceback:
   column or no data rows, unparseable CSV, missing required columns (with a
   "did you mean" hint), or no usable rows after cleaning.
 
-Run the validation tests with `pip install pytest && pytest`.
+Once a file loads:
 
 - **Sidebar** — bike rack distance slider, satisfy criteria (each threshold
   adjustable, with a reset button), and filters (name search, current HPMs,
