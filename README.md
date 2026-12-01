@@ -76,8 +76,30 @@ streamlit run mall_dashboard.py
 ```
 
 Tick **Use sample data** (loads `mall_locations_summary.csv`) or upload a CSV
-with the same columns as that file; a missing required column is reported and
-the app stops. If both are set, the sample data wins and a warning says so.
+with the same columns as that file. If both are set, the sample data wins and a
+warning says so.
+
+Uploads are checked by `csv_validation.py` before anything else runs, and a bad
+file gets a plain-English message instead of a traceback:
+
+- **Required columns:** `mall_name`, `latitude`, `longitude`, `HPM`, `Total`,
+  `has_bike_rack`, `has_playground`, `Gym (GeoJSON)`, `Gym/Sports (CSV)`,
+  `Clinic (PHPC)`, `Clinic (CHAS)`, `HDP Outlet`, `hpb_event_count`,
+  `hpb_session_count`, `total_participation`, `edsh_store_count`,
+  `edsh_scan_count_12m`, `catchment_population`, `catchment_seniors`.
+  `supermarket_outlet_count` is optional; any `satisfy` column is ignored and
+  recomputed.
+- **Fixed automatically, with a "Data cleaning details" note:** UTF-8 BOM /
+  latin-1 encodings, `;` / tab / `|` delimiters, header case and spacing
+  (`hpm` → `HPM`), an unlabelled first column used as `mall_name`, `1,234`-style
+  numbers, `yes`/`no` flags, blank or non-numeric counts (treated as 0),
+  swapped latitude/longitude, duplicate mall rows (first kept), and rows with a
+  blank name or missing / non-Singapore coordinates (dropped).
+- **Rejected with an error:** an empty or binary file, a file with only one
+  column or no data rows, unparseable CSV, missing required columns (with a
+  "did you mean" hint), or no usable rows after cleaning.
+
+Run the validation tests with `pip install pytest && pytest`.
 
 - **Sidebar** — bike rack distance slider, satisfy criteria (each threshold
   adjustable, with a reset button), and filters (name search, current HPMs,
